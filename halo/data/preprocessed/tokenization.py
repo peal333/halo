@@ -174,6 +174,7 @@ def _row_processor(
             text_field=config.text_field,
             append_eos=config.append_eos,
             truncate=not config.pack_sequences,
+            skip_offsets=config.pack_sequences and config.tokenizer_backend == "hf",
         )
     return build_chat_row_processor(
         tokenizer=tokenizer,
