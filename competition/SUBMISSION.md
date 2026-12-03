@@ -1,45 +1,39 @@
 # Submission
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
-
 ## Track
 
-- Track: <!-- for example opt-gemma or ft-gpt-oss -->
-- Model: <!-- its Hub ID, for example openai/gpt-oss-20b: the same value as extra.model in submission.yaml -->
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: <!-- @github-handle -->
-- Branch of the public fork that holds the final code: <!-- for example work -->
+- Track: opt-gpt-oss
+- Model: openai/gpt-oss-20b
+- Category: data-processing
+- Reference row: gpt-oss-20b-data-processing-cpu16
+- Best-use tracks: none
+- Team lead: @peal333
+- Branch of the public fork that holds the final code: opt/raw-text-filter-only
 
 ## What changed and why
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+Halo used to run a Python row filter after raw-text tokenization even when every row was valid. The new fast path checks the Arrow columns directly and skips that filter only when it can prove that no row would be rejected. If it cannot prove that, Halo runs the original filter and keeps its existing behavior. Tokenization and packing themselves are unchanged.
 
 ## Result
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+Whole sample: 3,327.5 → 3,911.3 input rows/s (+17.55%). Measured on the pinned FineWeb-Edu sample with 16 pinned CPU workers on Modal, using three interleaved cold repeats per side. Input and packed-output digest checks passed on every repeat.
 
 ## How to reproduce
 
 ```bash
-# the one command from run.command in submission.yaml
+python scripts/benchmarks/reference/compare.py measure gpt-oss-20b-data-processing-cpu16
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+The benchmark uses CPU workers only; it does not run a training step.
 
 ## What it builds on
 
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+Nothing beyond the stock Halo code and reference benchmark.
 
 ## Limits
 
-<!-- Where it does not help, what it costs, what you did not test. -->
+The fast path applies only to supported single-rank raw-text datasets where every row passes the check. Other inputs use the original filter; if the check cannot prove all rows pass, it adds a small precheck without saving the filter pass. We did not measure training-step speed or performance on other datasets.
 
 ## Acknowledgment
 
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
-
-- Rules read and accepted by: <!-- @github-handle, YYYY-MM-DD -->
+- Rules read and accepted by: @peal333, 2026-12-03
