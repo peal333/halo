@@ -1,36 +1,36 @@
 schema: 1
 track: "opt-gpt-oss"
 partner_tracks: []
-title: "Skip redundant raw-text rejection filtering in Halo"
+title: "Skip unused token offsets and redundant filtering in Halo"
 description: >-
-  Check Arrow columns directly after raw-text tokenization. Skip the
-  Python row filter only when the check proves no rows would be rejected.
-  Otherwise, use the original filter.
+  Skip unused character offsets for compatible Hugging Face tokenizers in
+  packed raw-text preparation. Check Arrow columns after tokenization and
+  skip the Python filter when all rows are proven valid.
 base_commit: "2ffbfc15639dc288163214618e17a2e76d63c1fa"
 
 run:
   command: "python scripts/benchmarks/reference/compare.py measure gpt-oss-20b-data-processing-cpu16"
   config: "scripts/benchmarks/reference/configs/preparation-fineweb-edu.yaml"
-  gpus: 1  # Manifest convention for a CPU reference row.
+  gpus: 1  # CPU reference row; H200 attached for reproduction, not used.
   hardware: "H200"
-  minutes: 2.21
+  minutes: 1.50
 
 result:
   metric: rows per second over the whole pinned text sample, on 16 pinned CPUs
   unit: rows/s
   repeats: 3
-  baseline: 3327.5
-  value: 3911.3
+  baseline: 3033.7
+  value: 3763.4
   seed: null
   conditions: 'reference row gpt-oss-20b-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map
     workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved
-    repeats per side, base 2ffbfc15639dc288163214618e17a2e76d63c1fa, gain 1.1755 (+17.55%): the geometric mean of the speedups
+    repeats per side, base 2ffbfc15639dc288163214618e17a2e76d63c1fa, gain 1.2405 (+24.05%): the geometric mean of the speedups
     of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every
     repeat: inputs, batch_digests.'
   points:
     - label: whole sample
-      baseline: 3327.5
-      value: 3911.3
+      baseline: 3033.7
+      value: 3763.4
 
 optimization:
   category: "data-processing"
@@ -63,12 +63,12 @@ artifacts: ["competition/artifacts/result.json"]
 agents:
   - name: "Astra (ChatGPT Dot)"
     model: "not recorded"
-notes: "Measured filter-only commit 5ce88e4c1cb0e03caf4e51b3544ad378ad098bf0 on Modal."
+notes: "Measured combined commit 5495313c5c1cda4c56b9ad571ec82fff0da23d35 on a CPU-only Modal worker. A separate cold CPU-only reproduction on an H200-equipped worker took 1.50 minutes."
 limitations: >-
-  The shortcut applies only to supported single-rank raw-text datasets
-  when every row passes the check. Otherwise the original filter runs,
-  and the precheck may add overhead. Training-step performance and
-  performance on other datasets were not measured.
+  Offset skipping is limited to compatible Hugging Face tokenizers in
+  packed raw-text preparation. The Arrow precheck can add overhead when
+  it cannot prove all rows are valid. Training-step performance and
+  throughput on other datasets were not measured.
 
 extra:
   model: "openai/gpt-oss-20b"

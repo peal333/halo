@@ -27,9 +27,9 @@
  ],
  "warm_up": "run",
  "base_commit": "2ffbfc15639dc288163214618e17a2e76d63c1fa",
- "head_commit": "5ce88e4c1cb0e03caf4e51b3544ad378ad098bf0",
+ "head_commit": "5495313c5c1cda4c56b9ad571ec82fff0da23d35",
  "head": {
-  "commit": "5ce88e4c1cb0e03caf4e51b3544ad378ad098bf0",
+  "commit": "5495313c5c1cda4c56b9ad571ec82fff0da23d35",
   "modified": false,
   "changes_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
  },
@@ -140,49 +140,49 @@
    "fit_problems": [],
    "base_fits": true,
    "head_fits": true,
-   "base_rate": 3327.4548298006853,
+   "base_rate": 3033.7044565118467,
    "base_repeats": [
-    3329.227286346839,
-    3327.4548298006853,
-    3296.3048422718134
+    3066.3559425978165,
+    2869.9345654919066,
+    3033.7044565118467
    ],
    "base_launches": [
     {
-     "input_rows_per_second": 3329.227286346839,
-     "dir": "/tmp/halo-filter-6kgur49a/reference/results/gpt-oss-20b-data-processing-cpu16/sample/base-1"
+     "input_rows_per_second": 3066.3559425978165,
+     "dir": "/tmp/halo-filter-mhr_bqms/reference/results/gpt-oss-20b-data-processing-cpu16/sample/base-1"
     },
     {
-     "input_rows_per_second": 3327.4548298006853,
-     "dir": "/tmp/halo-filter-6kgur49a/reference/results/gpt-oss-20b-data-processing-cpu16/sample/base-2"
+     "input_rows_per_second": 2869.9345654919066,
+     "dir": "/tmp/halo-filter-mhr_bqms/reference/results/gpt-oss-20b-data-processing-cpu16/sample/base-2"
     },
     {
-     "input_rows_per_second": 3296.3048422718134,
-     "dir": "/tmp/halo-filter-6kgur49a/reference/results/gpt-oss-20b-data-processing-cpu16/sample/base-3"
+     "input_rows_per_second": 3033.7044565118467,
+     "dir": "/tmp/halo-filter-mhr_bqms/reference/results/gpt-oss-20b-data-processing-cpu16/sample/base-3"
     }
    ],
-   "head_rate": 3911.2918997144757,
+   "head_rate": 3763.3599277434896,
    "head_repeats": [
-    3911.2918997144757,
-    3880.1800403538728,
-    3957.261574990107
+    3763.3599277434896,
+    3105.5900621118008,
+    3895.597974289053
    ],
    "head_launches": [
     {
-     "input_rows_per_second": 3911.2918997144757,
-     "dir": "/tmp/halo-filter-6kgur49a/reference/results/gpt-oss-20b-data-processing-cpu16/sample/head-1"
+     "input_rows_per_second": 3763.3599277434896,
+     "dir": "/tmp/halo-filter-mhr_bqms/reference/results/gpt-oss-20b-data-processing-cpu16/sample/head-1"
     },
     {
-     "input_rows_per_second": 3880.1800403538728,
-     "dir": "/tmp/halo-filter-6kgur49a/reference/results/gpt-oss-20b-data-processing-cpu16/sample/head-2"
+     "input_rows_per_second": 3105.5900621118008,
+     "dir": "/tmp/halo-filter-mhr_bqms/reference/results/gpt-oss-20b-data-processing-cpu16/sample/head-2"
     },
     {
-     "input_rows_per_second": 3957.261574990107,
-     "dir": "/tmp/halo-filter-6kgur49a/reference/results/gpt-oss-20b-data-processing-cpu16/sample/head-3"
+     "input_rows_per_second": 3895.597974289053,
+     "dir": "/tmp/halo-filter-mhr_bqms/reference/results/gpt-oss-20b-data-processing-cpu16/sample/head-3"
     }
    ],
-   "noise_margin": 0.034631749669554415,
+   "noise_margin": 0.17824352580997999,
    "within_noise": false,
-   "speedup": 1.1754605546211914,
+   "speedup": 1.2405163329820865,
    "checks": {
     "inputs": {
      "pass": true,
@@ -223,14 +223,14 @@
   }
  ],
  "verdict": {
-  "gain": 1.1754605546211914,
+  "gain": 1.2405163329820865,
   "points_measured": 1,
   "points_outside_noise": 1,
   "points_fit_on_head_only": [],
   "failed": [],
   "pass": true
  },
- "wall_seconds": 474.9,
- "launch_seconds": 384.7,
+ "wall_seconds": 591.6,
+ "launch_seconds": 479.9,
  "launches": 8
 }
