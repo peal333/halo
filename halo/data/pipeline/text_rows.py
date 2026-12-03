@@ -4,7 +4,8 @@ import functools
 from collections.abc import Callable
 from typing import Any
 
-from transformers import PreTrainedTokenizer
+from transformers import PreTrainedTokenizer, PreTrainedTokenizerBase
+from transformers.tokenization_utils_tokenizers import TokenizersBackend
 
 from halo.data.chat_render import (
     render_chat_template,
@@ -152,23 +153,57 @@ def build_chat_row_processor(
     return process_row
 
 
+def _encode_standard(tokenizer, text: str) -> list[int]:
+    return tokenizer(text, add_special_tokens=False, truncation=False)["input_ids"]
+
+
+def _encode_without_offsets(tokenizer, text: str) -> list[int]:
+    (encoding,) = tokenizer.backend_tokenizer.encode_batch_fast([text], add_special_tokens=False)
+    return encoding.ids
+
+
+def _can_skip_offsets(tokenizer) -> bool:
+    """Use the Rust shortcut only when it matches the standard HF call's encoding and settings."""
+    cls = type(tokenizer)
+    if not issubclass(cls, TokenizersBackend) or (
+        cls.__call__ is not PreTrainedTokenizerBase.__call__
+        or cls._encode_plus is not TokenizersBackend._encode_plus
+        or cls._get_padding_truncation_strategies is not PreTrainedTokenizerBase._get_padding_truncation_strategies
+        or cls.set_truncation_and_padding is not TokenizersBackend.set_truncation_and_padding
+        or hasattr(tokenizer, "_switch_to_input_mode")
+    ):
+        return False
+    backend = tokenizer.backend_tokenizer
+    return (
+        callable(getattr(backend, "encode_batch_fast", None))
+        and backend.padding is None
+        and backend.truncation is None
+        and backend.encode_special_tokens == tokenizer.split_special_tokens
+    )
+
+
 def build_text_row_processor(
     tokenizer: PreTrainedTokenizer,
     max_length: int,
     text_field: str = "text",
     append_eos: bool = True,
     truncate: bool = True,
+    *,
+    skip_offsets: bool = False,
 ) -> Callable[[dict[str, Any]], dict[str, Any]]:
     """Row map for raw-text (pretraining) documents: a trailing EOS per document so packing keeps boundaries, the typed
     rejection row for empty text. ``truncate=False`` when packing leaves the overflow to the strategy (``bfd_split``
     keeps it, ``bfd`` drops it)."""
     eos_id = tokenizer.eos_token_id
+    encode = _encode_without_offsets if skip_offsets and _can_skip_offsets(tokenizer) else _encode_standard
+    # Bind the HF tokenizer itself so Halo's map cache keys still distinguish tokenizer vocabularies and settings.
+    encode_ids = functools.partial(encode, tokenizer)
 
     def process_row(row: dict[str, Any]) -> dict[str, Any]:
         text = row.get(text_field)
         if not isinstance(text, str) or not text:
             return build_rejection_row()
-        ids = tokenizer(text, add_special_tokens=False, truncation=False)["input_ids"]
+        ids = encode_ids(text)
         add_eos = append_eos and eos_id is not None
         # Reserve the last slot for EOS before appending, so an at/over-max_length doc keeps its EOS.
         if truncate:
