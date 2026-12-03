@@ -22,7 +22,7 @@ from halo.data.completion_spans import (
 )
 from halo.data.conversation import TEMPLATE_COLUMN_KNOBS, reject_unsupported_media_parts, resolve_json_value
 from halo.data.pipeline.coordinated_map import coordinated_filter, coordinated_map, resolve_map_num_proc
-from halo.data.pipeline.rejected_rows import is_valid_example, report_rejected_rows
+from halo.data.pipeline.rejected_rows import all_raw_text_rows_valid, is_valid_example, report_rejected_rows
 from halo.data.pipeline.text_rows import build_chat_row_processor, build_text_row_processor, text_render_kwargs
 from halo.data.pipeline.vlm_rows import build_vlm_history
 from halo.data.preprocessed.metadata import PreprocessingConfig
@@ -42,6 +42,7 @@ from halo.model_loading.tokenizer_setup import (
     reject_unrendered_reasoning_effort,
     resolve_tokenizer,
 )
+from halo.runtime.ranks import is_multi_rank_run
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +115,16 @@ def _drop_rejected_rows(
 ) -> Dataset:
     """Refuses a split that lost every row: a config error, and ``cause`` names the ones that apply to ``stage``."""
     original_len = len(tokenized)
+    # In distributed runs every rank must enter the existing coordinated filter.
+    if (
+        stage == "tokenization"
+        and config.mode == "text"
+        and not is_multi_rank_run()
+        and all_raw_text_rows_valid(tokenized)
+    ):
+        report_rejected_rows(original_len, original_len, context)
+        return tokenized
+
     tokenized = coordinated_filter(
         tokenized,
         is_valid_example,

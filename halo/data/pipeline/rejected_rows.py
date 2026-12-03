@@ -3,6 +3,8 @@
 import logging
 from typing import Any
 
+import pyarrow as pa
+import pyarrow.compute as pc
 from datasets import Dataset, DatasetDict
 
 from halo.runtime.ranks import is_local_main_process
@@ -61,6 +63,36 @@ def is_valid_example(row: dict[str, Any], filter_field: str = "input_ids") -> bo
         return False
     mask = row.get("attention_mask")
     return mask is None or any(mask)
+
+
+def _all_true(values: pa.ChunkedArray) -> bool:
+    return pc.all(pc.fill_null(values, False)).as_py() is True
+
+
+def all_raw_text_rows_valid(dataset: Dataset) -> bool:
+    """Prove the stock filter would keep every row, without materializing Python token lists.
+
+    False is inconclusive: let the stock predicate handle nonstandard layouts and masks that start with zero.
+    """
+    if not len(dataset) or dataset.data.num_rows != len(dataset) or dataset._indices is not None:
+        return False
+    fmt = dataset.format
+    columns = {"input_ids", "attention_mask"}
+    if fmt["type"] is not None or not columns <= set(fmt["columns"]):
+        return False
+
+    ids = dataset.data.column("input_ids")
+    masks = dataset.data.column("attention_mask")
+    for column in (ids, masks):
+        dtype = column.type
+        if not (pa.types.is_list(dtype) or pa.types.is_large_list(dtype)):
+            return False
+        if not pa.types.is_integer(dtype.value_type):
+            return False
+        # Also rules out null or empty lists before list_element accesses index zero.
+        if not _all_true(pc.greater(pc.list_value_length(column), 0)):
+            return False
+    return _all_true(pc.not_equal(pc.list_element(masks, 0), 0))
 
 
 def dataset_total_size(dataset: Dataset | DatasetDict) -> int:
