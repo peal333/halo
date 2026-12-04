@@ -103,6 +103,16 @@ checked against the HF tokenizer at startup; training configs take the same
 choice through `tokenizer_backend`. Every flag and the packing strategies:
 [Pre-Processing](../agent-docs/data/dataset-preparation.md#parameters) ↗.
 
+
+For large GPT-OSS packed raw-text jobs, try `tokenizer_backend: gigatoken`
+with the optional `halo[gigatoken]` extra. Check the packed token IDs and
+sequence lengths against the default HF backend on representative data.
+On one Modal worker with 16 pinned CPUs, both backends produced matching
+packed outputs. Median full preparation time went from 23.30 s to 13.77 s
+at 100,000 FineWeb-Edu rows, but from 11.09 s to 11.65 s at 20,000 rows.
+This is a workload-specific result, not a universal row-count threshold.
+HF remains the default.
+
 ## Train on datatrove token folders
 
 If you tokenize with datatrove, you can train on its output folders directly
