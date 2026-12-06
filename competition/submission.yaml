@@ -1,36 +1,37 @@
 schema: 1
 track: "opt-gpt-oss"
 partner_tracks: []
-title: "Skip unused token offsets and redundant filtering in Halo"
+title: "Batch packed GPT-OSS raw text directly into Arrow"
 description: >-
-  Skip unused character offsets for compatible Hugging Face tokenizers in
-  packed raw-text preparation. Check Arrow columns after tokenization and
-  skip the Python filter when all rows are proven valid.
+  Batch compatible Hugging Face tokenization and write Arrow columns directly
+  for packed GPT-OSS raw text. Retain offset-free encoding and the safe
+  rejection shortcut, with the existing path unchanged unless opted in.
 base_commit: "2ffbfc15639dc288163214618e17a2e76d63c1fa"
 
 run:
-  command: "python scripts/benchmarks/reference/compare.py measure gpt-oss-20b-data-processing-cpu16"
+  command: "HALO_PACKED_RAW_TEXT_ARROW=1 python scripts/benchmarks/reference/compare.py measure gpt-oss-20b-data-processing-cpu16"
   config: "scripts/benchmarks/reference/configs/preparation-fineweb-edu.yaml"
   gpus: 1  # CPU reference row; H200 attached for reproduction, not used.
   hardware: "H200"
-  minutes: 1.50
+  minutes: 2.50  # Budget for a single measurement; not the measured wall time.
 
 result:
   metric: rows per second over the whole pinned text sample, on 16 pinned CPUs
   unit: rows/s
   repeats: 3
-  baseline: 3033.7
-  value: 3763.4
+  baseline: 3151.7
+  value: 5534.0
   seed: null
-  conditions: 'reference row gpt-oss-20b-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map
-    workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved
-    repeats per side, base 2ffbfc15639dc288163214618e17a2e76d63c1fa, gain 1.2405 (+24.05%): the geometric mean of the speedups
-    of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every
-    repeat: inputs, batch_digests.'
+  conditions: >-
+    100,000 pinned FineWeb-Edu rows, 16 physical CPUs and 16 map workers,
+    no GPU. One discarded warm-up and three interleaved cold repeats per arm.
+    The official runner scored 1.7559x (+75.59%), outside its noise margin.
+    All eight bakes passed input and ordered output checks; all 85 packed
+    blocks matched. Arrow activated in all four candidate bakes.
   points:
     - label: whole sample
-      baseline: 3033.7
-      value: 3763.4
+      baseline: 3151.7
+      value: 5534.0
 
 optimization:
   category: "data-processing"
@@ -55,20 +56,20 @@ partner:
   url: ""
   video: ""
 
-final_review: false
+final_review: true
 trajectories: []
 builds_on: []
 writeup: "https://huggingface.co/spaces/peal333/halo-raw-text-filter"
-artifacts: ["competition/artifacts/result.json"]
+artifacts: ["competition/artifacts/result.json", "competition/artifacts/arrow-verification.json"]
 agents:
   - name: "Astra (ChatGPT Dot)"
     model: "not recorded"
-notes: "Measured combined commit 5495313c5c1cda4c56b9ad571ec82fff0da23d35 on a CPU-only Modal worker. A separate cold CPU-only reproduction on an H200-equipped worker took 1.50 minutes."
+notes: "Benchmarked 53556ceb32a0fee497fb2ed47dee21abda59b277 on a CPU-only Modal worker. The source patch is identical on this branch. The full comparison used about 7m49s of worker time."
 limitations: >-
-  Offset skipping is limited to compatible Hugging Face tokenizers in
-  packed raw-text preparation. The Arrow precheck can add overhead when
-  it cannot prove all rows are valid. Training-step performance and
-  throughput on other datasets were not measured.
+  The direct Arrow path is opt-in and guarded for the verified GPT-OSS Hugging
+  Face tokenizer and eligible packed BFD raw-text settings. Other settings
+  keep the existing path. The official result is for one pinned workload;
+  this does not measure training-step performance.
 
 extra:
   model: "openai/gpt-oss-20b"
