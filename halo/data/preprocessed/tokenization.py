@@ -23,7 +23,12 @@ from halo.data.completion_spans import (
 from halo.data.conversation import TEMPLATE_COLUMN_KNOBS, reject_unsupported_media_parts, resolve_json_value
 from halo.data.pipeline.coordinated_map import coordinated_filter, coordinated_map, resolve_map_num_proc
 from halo.data.pipeline.rejected_rows import all_raw_text_rows_valid, is_valid_example, report_rejected_rows
-from halo.data.pipeline.text_rows import build_chat_row_processor, build_text_row_processor, text_render_kwargs
+from halo.data.pipeline.text_rows import (
+    build_chat_row_processor,
+    build_packed_text_arrow_processor,
+    build_text_row_processor,
+    text_render_kwargs,
+)
 from halo.data.pipeline.vlm_rows import build_vlm_history
 from halo.data.preprocessed.metadata import PreprocessingConfig
 from halo.data.turn_markers import resolve_eos_token_ids, tokenize_response_template
@@ -34,6 +39,7 @@ from halo.data.vlm_render import (
     resolve_image_token_ids,
     run_vlm_processor,
 )
+from halo.env import env_flag
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
 from halo.model_loading.model_preparation import find_generation_config
 from halo.model_loading.tokenizer_backend import install_processor_backend, resolve_tokenizer_backend
@@ -60,6 +66,7 @@ _VLM_ROW_DATA_ERRORS = (
 
 # Rows the fully-masked-labels refusal probes at each end of a baked split.
 _LABEL_PROBE_ROWS = 64
+_PACKED_TEXT_ARROW_BATCH_ROWS = 256
 
 
 def _completion_only_labels(
@@ -243,13 +250,32 @@ def tokenize_dataset(
         eos_token_ids = resolve_label_eos_token_ids(config, tokenizer)
 
     logger.info(f"Tokenizing {split_name} split ({len(dataset)} examples)...")
+    processor = None
+    if (
+        env_flag("HALO_PACKED_RAW_TEXT_ARROW")
+        and config.mode == "text"
+        and config.pack_sequences
+        and config.packing_strategy == "bfd"
+        and config.tokenizer_backend == "hf"
+        and not config.train_on_completions_only
+        and dataset.format["type"] is None
+        and config.text_field in dataset.column_names
+    ):
+        processor = build_packed_text_arrow_processor(tokenizer, config.text_field, config.append_eos)
+    map_kwargs = {}
+    if processor is None:
+        processor = _row_processor(config, tokenizer, eos_token_ids)
+    else:
+        logger.info("Packed raw-text tokenization writes Arrow batches")
+        map_kwargs.update(batched=True, batch_size=_PACKED_TEXT_ARROW_BATCH_ROWS)
     tokenized = coordinated_map(
         dataset,
-        _row_processor(config, tokenizer, eos_token_ids),
+        processor,
         desc=f"tokenizing {split_name}",
         num_proc=resolve_map_num_proc(config.num_proc),
         # Every source column goes, as at runtime: a source `labels` column would otherwise be baked as targets.
         remove_columns=list(dataset.column_names),
+        **map_kwargs,
     )
     tokenized = _drop_rejected_rows(
         tokenized,

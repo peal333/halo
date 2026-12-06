@@ -1,9 +1,14 @@
 """Text row processors: the per-row chat render and tokenization a coordinated map runs over a text corpus."""
 
 import functools
+import hashlib
+import sys
+from array import array
 from collections.abc import Callable
 from typing import Any
 
+import numpy as np
+import pyarrow as pa
 from transformers import PreTrainedTokenizer, PreTrainedTokenizerBase
 from transformers.tokenization_utils_tokenizers import TokenizersBackend
 
@@ -29,6 +34,7 @@ _TEXT_RENDER_KNOBS = (
     "interleaved_thinking",
     *TEMPLATE_COLUMN_KNOBS,
 )
+_GPT_OSS_TOKENIZER_SHA256 = "5d166cf76a735006c818d9bbd4e4052ec03011c243969a1b6d6697685bc77b70"
 
 
 def text_render_kwargs(args) -> dict[str, Any]:
@@ -215,3 +221,44 @@ def build_text_row_processor(
         return {"input_ids": ids, "attention_mask": [1] * len(ids)}
 
     return process_row
+
+
+def build_packed_text_arrow_processor(
+    tokenizer: PreTrainedTokenizer, text_field: str, append_eos: bool
+) -> Callable[[dict[str, list[Any]]], pa.Table] | None:
+    """Write Arrow list columns directly for the pinned GPT-OSS tokenizer and its int32 vocabulary."""
+    if not _can_skip_offsets(tokenizer) or sys.byteorder != "little" or array("i").itemsize != 4:
+        return None
+    state = tokenizer.backend_tokenizer.to_str()
+    if hashlib.sha256(state.encode()).hexdigest() != _GPT_OSS_TOKENIZER_SHA256:
+        return None
+    eos_id = tokenizer.eos_token_id if append_eos else None
+    rejection = build_rejection_row()
+    (reject_id,) = rejection["input_ids"]
+    (reject_mask,) = rejection["attention_mask"]
+
+    def process_batch(batch: dict[str, list[Any]]) -> pa.Table:
+        texts = batch[text_field]
+        valid = [isinstance(text, str) and bool(text) for text in texts]
+        encodings = iter(tokenizer.backend_tokenizer.encode_batch_fast(
+            [text for text, keep in zip(texts, valid, strict=True) if keep], add_special_tokens=False
+        ))
+        ids, offsets = array("i"), array("i", [0])
+        rejects = []
+        for keep in valid:
+            if keep:
+                ids.fromlist(next(encodings).ids)
+                if eos_id is not None:
+                    ids.append(eos_id)
+            else:
+                rejects.append(len(ids))
+                ids.append(reject_id)
+            offsets.append(len(ids))
+        indices = np.frombuffer(offsets, dtype=np.int32)
+        values = np.frombuffer(ids, dtype=np.int32)
+        masks = np.ones(len(ids), dtype=np.int8)
+        masks[rejects] = reject_mask
+        return pa.table({"input_ids": pa.ListArray.from_arrays(indices, values),
+                         "attention_mask": pa.ListArray.from_arrays(indices, masks)})
+
+    return process_batch
