@@ -748,6 +748,17 @@ staggered but its copies are not: each rank keeps its state until the collective
 of them whatever `max_concurrent_loading` is. The warning under-counts there, and lowering the knob does not
 help.
 
+**Saving with multiple optimizer writers.** On a four-rank node, `max_concurrent_loading: 4`
+allows four optimizer shards to be written at once. It also raises concurrency for model loading and
+optimizer-shard reads. Stock Halo still stages a full host copy of each active optimizer shard on save,
+so raise the limit only if host RAM can accommodate those copies.
+
+A separate [low-RAM prototype](https://peal333-halo-raw-text-filter.static.hf.space/index.html#checkpoint-resume-testing)
+keeps optimizer state on the GPU until the serializer stages each backing storage. With four concurrent
+writers, one GPT-OSS-20B EP4 checkpoint saved on 4× H200 in 35.67 s through buffered return under an
+enforced 128 GiB host RAM cap. This is one measured save-only configuration, not a minimum RAM
+requirement. The low-RAM path is not a shipped Halo setting, and the prototype does not change defaults.
+
 Every restore verdict is rank-uniform, so all ranks restore, warm-restart or raise together:
 
 - **Fingerprint mismatch** → warm restart, with a warning naming each differing key (`saved='<absent>'` for
