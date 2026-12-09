@@ -21,17 +21,16 @@ result:
   repeats: 3
   baseline: 3151.7
   value: 5534.0
-  seed: null
-  conditions: >-
-    100,000 pinned FineWeb-Edu rows, 16 physical CPUs and 16 map workers,
-    no GPU. One discarded warm-up and three interleaved cold repeats per arm.
-    The official runner scored 1.7559x (+75.59%), outside its noise margin.
-    All eight bakes passed input and ordered output checks; all 85 packed
-    blocks matched. Arrow activated in all four candidate bakes.
+  conditions: 'reference row gpt-oss-20b-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map
+    workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved
+    repeats per side, base 2ffbfc15639dc288163214618e17a2e76d63c1fa, gain 1.7559 (+75.59%): the geometric mean of the speedups
+    of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every
+    repeat: inputs, batch_digests.'
   points:
-    - label: whole sample
-      baseline: 3151.7
-      value: 5534.0
+  - label: whole sample
+    baseline: 3151.7
+    value: 5534.0
+  seed: null
 
 optimization:
   category: "data-processing"
